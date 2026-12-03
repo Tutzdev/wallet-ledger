@@ -7,7 +7,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A back-office user allowed to move money through the API and the dashboard. */
 @Entity
 @Table(name = "operators")
 public class Operator {
@@ -24,8 +23,7 @@ public class Operator {
     @Column(nullable = false)
     private Instant createdAt;
 
-    protected Operator() {
-    }
+    protected Operator() {}
 
     public Operator(String email, String passwordHash, Instant now) {
         this.id = UUID.randomUUID();

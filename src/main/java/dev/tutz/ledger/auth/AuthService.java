@@ -22,8 +22,13 @@ public class AuthService {
     private final Clock clock;
     private final String dummyPasswordHash;
 
-    public AuthService(OperatorRepository operators, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-            SecurityProperties properties, Clock clock) {
+    public AuthService(
+        OperatorRepository operators,
+        PasswordEncoder passwordEncoder,
+        JwtEncoder jwtEncoder,
+        SecurityProperties properties,
+        Clock clock) {
+
         this.operators = operators;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
@@ -35,9 +40,9 @@ public class AuthService {
     @Transactional(readOnly = true)
     public TokenResponse issueToken(TokenRequest request) {
         Operator operator = operators.findByEmailIgnoreCase(request.email().strip()).orElse(null);
-        // BCrypt runs even for unknown e-mails, so response time does not reveal which accounts exist.
         String hash = operator != null ? operator.getPasswordHash() : dummyPasswordHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
+
         if (operator == null || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
