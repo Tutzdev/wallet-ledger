@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
-/** One money movement. Immutable in the code and append-only in the database (see the V3 trigger). */
 @Entity
 @Immutable
 @Table(name = "transfers")
@@ -57,10 +56,15 @@ public class Transfer extends AssignedIdEntity {
     @Column(nullable = false)
     private Instant createdAt;
 
-    protected Transfer() {
-    }
+    protected Transfer() {}
 
-    Transfer(TransferCommand command, Account source, Account destination, Money amount, Instant now) {
+    Transfer(
+        TransferCommand command,
+        Account source,
+        Account destination,
+        Money amount,
+        Instant now) {
+
         this.id = UUID.randomUUID();
         this.type = command.type();
         this.sourceAccountId = source.getId();

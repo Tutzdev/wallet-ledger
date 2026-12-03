@@ -11,10 +11,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Entry point for money movement. It makes every request idempotent: the same Idempotency-Key
- * returns the transfer that was already posted instead of moving the money twice.
- */
 @Service
 public class TransferService {
 
@@ -30,18 +26,16 @@ public class TransferService {
 
     public PostingResult submit(TransferCommand command) {
         Optional<PostingResult> replay = replayOf(command);
-        if (replay.isPresent()) {
-            return replay.get();
-        }
+        if (replay.isPresent()) {return replay.get();}
 
         try {
             Transfer transfer = poster.post(command);
+
             meters.counter("ledger.transfers.posted", "type", transfer.getType().name()).increment();
 
             return PostingResult.created(TransferResponse.from(transfer));
-        } catch (DataIntegrityViolationException exception) {
-            // Lost a race: a request with the same key, or a reversal of the same transfer, committed first.
-            return replayOf(command).orElseThrow(() -> conflictFor(command, exception));
+        } catch (DataIntegrityViolationException lostRace) {
+            return replayOf(command).orElseThrow(() -> conflictFor(command, lostRace));
         }
     }
 
@@ -63,19 +57,22 @@ public class TransferService {
         return transfers.findByCreatedByAndIdempotencyKey(command.operatorId(), command.idempotencyKey())
                 .map(existing -> {
                     if (!existing.wasRequestedWith(command.fingerprint())) {
-                        throw new BusinessRuleException("IDEMPOTENCY_KEY_REUSED",
-                                "This Idempotency-Key was already used for a different request.");
+                        throw new BusinessRuleException(
+                            "IDEMPOTENCY_KEY_REUSED",
+                            "This Idempotency-Key was already used for a different request.");
                     }
+
                     meters.counter("ledger.transfers.replayed").increment();
 
                     return PostingResult.replayed(TransferResponse.from(existing));
                 });
     }
 
-    private static RuntimeException conflictFor(TransferCommand command, DataIntegrityViolationException exception) {
-        if (command.type() == TransferType.REVERSAL) {
-            return new BusinessRuleException("ALREADY_REVERSED", "Transfer %s was already reversed.".formatted(command.reversalOfId()));
-        }
-        return exception;
+    private static RuntimeException conflictFor(TransferCommand command, DataIntegrityViolationException lostRace) {
+        if (command.type() != TransferType.REVERSAL) {return lostRace;}
+
+        return new BusinessRuleException(
+            "ALREADY_REVERSED",
+            "Transfer %s was already reversed.".formatted(command.reversalOfId()));
     }
 }

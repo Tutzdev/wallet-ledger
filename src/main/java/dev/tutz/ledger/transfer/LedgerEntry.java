@@ -12,10 +12,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
-/**
- * One side of a transfer. Every transfer writes exactly one debit (negative) and one credit (positive)
- * of the same amount, so the entries of any transfer, and of the whole ledger, always sum to zero.
- */
 @Entity
 @Immutable
 @Table(name = "ledger_entries")
@@ -40,8 +36,7 @@ public class LedgerEntry extends AssignedIdEntity {
     @Column(nullable = false)
     private Instant createdAt;
 
-    protected LedgerEntry() {
-    }
+    protected LedgerEntry() {}
 
     private LedgerEntry(Transfer transfer, UUID accountId, long signedAmount) {
         this.id = UUID.randomUUID();

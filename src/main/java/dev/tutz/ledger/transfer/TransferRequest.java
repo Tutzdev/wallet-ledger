@@ -8,8 +8,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record TransferRequest(
-        @NotNull UUID sourceAccountId,
-        @NotNull UUID destinationAccountId,
-        @NotNull @Positive @Digits(integer = 13, fraction = 2) BigDecimal amount,
-        @Size(max = 140) String description) {
-}
+    @NotNull UUID sourceAccountId,
+    @NotNull UUID destinationAccountId,
+    @NotNull @Positive @Digits(integer = 13, fraction = 2) BigDecimal amount,
+    @Size(max = 140) String description) {}

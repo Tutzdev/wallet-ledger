@@ -9,59 +9,105 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.util.StringUtils;
 
-/**
- * What a client asked the ledger to do. Account ids that the ledger resolves by itself
- * (the system account of a deposit, the sides of a reversal) stay null here.
- */
 public record TransferCommand(
-        TransferType type,
-        UUID sourceAccountId,
-        UUID destinationAccountId,
-        BigDecimal amount,
-        String description,
-        UUID reversalOfId,
-        String idempotencyKey,
-        UUID operatorId) {
+    TransferType type,
+    UUID sourceAccountId,
+    UUID destinationAccountId,
+    BigDecimal amount,
+    String description,
+    UUID reversalOfId,
+    String idempotencyKey,
+    UUID operatorId) {
 
     public TransferCommand {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         Objects.requireNonNull(operatorId, "operatorId");
+
         description = StringUtils.hasText(description) ? description.strip() : null;
     }
 
-    public static TransferCommand deposit(UUID accountId, BigDecimal amount, String description,
-            String idempotencyKey, UUID operatorId) {
-        return new TransferCommand(TransferType.DEPOSIT, null, accountId, amount, description, null,
-                idempotencyKey, operatorId);
+    public static TransferCommand deposit(
+        UUID accountId,
+        BigDecimal amount,
+        String description,
+        String idempotencyKey,
+        UUID operatorId) {
+
+        return new TransferCommand(
+            TransferType.DEPOSIT,
+            null,
+            accountId,
+            amount,
+            description,
+            null,
+            idempotencyKey,
+            operatorId);
     }
 
-    public static TransferCommand withdrawal(UUID accountId, BigDecimal amount, String description,
-            String idempotencyKey, UUID operatorId) {
-        return new TransferCommand(TransferType.WITHDRAWAL, accountId, null, amount, description, null,
-                idempotencyKey, operatorId);
+    public static TransferCommand withdrawal(
+        UUID accountId,
+        BigDecimal amount,
+        String description,
+        String idempotencyKey,
+        UUID operatorId) {
+
+        return new TransferCommand(
+            TransferType.WITHDRAWAL,
+            accountId,
+            null,
+            amount,
+            description,
+            null,
+            idempotencyKey,
+            operatorId);
     }
 
-    public static TransferCommand transfer(UUID sourceAccountId, UUID destinationAccountId, BigDecimal amount,
-            String description, String idempotencyKey, UUID operatorId) {
-        return new TransferCommand(TransferType.TRANSFER, sourceAccountId, destinationAccountId, amount, description,
-                null, idempotencyKey, operatorId);
+    public static TransferCommand transfer(
+        UUID sourceAccountId,
+        UUID destinationAccountId,
+        BigDecimal amount,
+        String description,
+        String idempotencyKey,
+        UUID operatorId) {
+
+        return new TransferCommand(
+            TransferType.TRANSFER,
+            sourceAccountId,
+            destinationAccountId,
+            amount,
+            description,
+            null,
+            idempotencyKey,
+            operatorId);
     }
 
-    public static TransferCommand reversal(UUID transferId, String reason, String idempotencyKey, UUID operatorId) {
-        return new TransferCommand(TransferType.REVERSAL, null, null, null, reason, transferId,
-                idempotencyKey, operatorId);
+    public static TransferCommand reversal(
+        UUID transferId,
+        String reason,
+        String idempotencyKey,
+        UUID operatorId) {
+
+        return new TransferCommand(
+            TransferType.REVERSAL,
+            null,
+            null,
+            null,
+            reason,
+            transferId,
+            idempotencyKey,
+            operatorId);
     }
 
-    /** SHA-256 of the request. A reused Idempotency-Key is only accepted with the very same request. */
     String fingerprint() {
-        String canonical = String.join("|",
-                type.name(),
-                String.valueOf(sourceAccountId),
-                String.valueOf(destinationAccountId),
-                amount == null ? "" : amount.stripTrailingZeros().toPlainString(),
-                Objects.toString(description, ""),
-                String.valueOf(reversalOfId));
+        String canonical = String.join(
+            "|",
+            type.name(),
+            String.valueOf(sourceAccountId),
+            String.valueOf(destinationAccountId),
+            amount == null ? "" : amount.stripTrailingZeros().toPlainString(),
+            Objects.toString(description, ""),
+            String.valueOf(reversalOfId));
 
         return HexFormat.of().formatHex(sha256(canonical));
     }

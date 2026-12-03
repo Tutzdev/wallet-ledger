@@ -8,7 +8,6 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record DepositRequest(
-        @NotNull UUID accountId,
-        @NotNull @Positive @Digits(integer = 13, fraction = 2) BigDecimal amount,
-        @Size(max = 140) String description) {
-}
+    @NotNull UUID accountId,
+    @NotNull @Positive @Digits(integer = 13, fraction = 2) BigDecimal amount,
+    @Size(max = 140) String description) {}
