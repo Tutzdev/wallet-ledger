@@ -16,12 +16,18 @@ public class ProblemResponses {
         this.clock = clock;
     }
 
-    public ProblemDetail create(HttpStatus status, String code, String detail, HttpServletRequest request) {
+    public ProblemDetail create(
+        HttpStatus status,
+        String code,
+        String detail,
+        HttpServletRequest request) {
+
         ProblemDetail response = ProblemDetail.forStatusAndDetail(status, detail);
         response.setTitle(status.getReasonPhrase());
         response.setInstance(URI.create(request.getRequestURI()));
         response.setProperty("code", code);
         response.setProperty("timestamp", clock.instant());
+
         return response;
     }
 }

@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Every error leaves the API as RFC 9457 Problem Details with a stable {@code code}. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
@@ -47,7 +46,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail handleValidation(MethodArgumentNotValidException exception, HttpServletRequest request) {
-        ProblemDetail response = problems.create(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request body.", request);
+        ProblemDetail response = problems.create(
+            HttpStatus.BAD_REQUEST,
+            "VALIDATION_FAILED",
+            "Invalid request body.",
+            request);
+
         List<FieldError> errors = exception.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldError(error.getField(), error.getDefaultMessage()))
                 .distinct()
@@ -60,11 +64,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MissingRequestHeaderException.class)
     ProblemDetail handleMissingHeader(MissingRequestHeaderException exception, HttpServletRequest request) {
         String detail = "Header %s is required.".formatted(exception.getHeaderName());
+
         return problems.create(HttpStatus.BAD_REQUEST, "MISSING_HEADER", detail, request);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            HandlerMethodValidationException.class})
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class,
+        HandlerMethodValidationException.class})
     ProblemDetail handleInvalidInput(Exception exception, HttpServletRequest request) {
         return problems.create(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "Invalid request parameters.", request);
     }
@@ -72,23 +79,33 @@ public class ApiExceptionHandler {
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
     ProblemDetail handleConflict(Exception exception, HttpServletRequest request) {
         log.warn("Persistence conflict: {}", exception.getClass().getSimpleName());
-        return problems.create(HttpStatus.CONFLICT, "CONFLICT",
-                "The request conflicts with the current state of the ledger.", request);
+
+        return problems.create(
+            HttpStatus.CONFLICT,
+            "CONFLICT",
+            "The request conflicts with the current state of the ledger.",
+            request);
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception exception, HttpServletRequest request) {
         if (exception instanceof ErrorResponse response) {
             HttpStatus status = HttpStatus.valueOf(response.getStatusCode().value());
-            return ResponseEntity.status(status).headers(response.getHeaders())
+
+            return ResponseEntity.status(status)
+                    .headers(response.getHeaders())
                     .body(problems.create(status, status.name(), status.getReasonPhrase(), request));
         }
-        // The client only gets a generic message: exception text may carry SQL or upstream details.
+
         log.error("Unexpected failure on {}", request.getRequestURI(), exception);
-        return ResponseEntity.internalServerError()
-                .body(problems.create(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected error.", request));
+        ProblemDetail problem = problems.create(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            "INTERNAL_ERROR",
+            "Unexpected error.",
+            request);
+
+        return ResponseEntity.internalServerError().body(problem);
     }
 
-    record FieldError(String field, String message) {
-    }
+    record FieldError(String field, String message) {}
 }
