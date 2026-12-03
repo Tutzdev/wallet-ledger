@@ -7,10 +7,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Saves the event in the same database transaction as the change that caused it.
- * Either both are committed or neither is, so no event is ever lost or invented.
- */
 @Component
 public class OutboxWriter {
 
@@ -26,6 +22,8 @@ public class OutboxWriter {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(String eventType, UUID aggregateId, Object payload) {
-        events.save(new OutboxEvent(aggregateId, eventType, json.writeValueAsString(payload), clock.instant()));
+        String body = json.writeValueAsString(payload);
+
+        events.save(new OutboxEvent(aggregateId, eventType, body, clock.instant()));
     }
 }

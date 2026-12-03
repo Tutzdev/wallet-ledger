@@ -5,7 +5,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
 import org.springframework.stereotype.Component;
 
-/** {@code ledger_outbox_pending} growing means the publisher is down: the first thing to alert on. */
 @Component
 class OutboxMetrics implements MeterBinder {
 

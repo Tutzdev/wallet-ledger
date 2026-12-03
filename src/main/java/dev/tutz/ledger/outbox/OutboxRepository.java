@@ -9,10 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
 
-    /**
-     * SKIP LOCKED lets several app instances drain the outbox in parallel:
-     * each one takes a different batch instead of waiting on the same rows.
-     */
     @Query(value = """
             SELECT * FROM outbox_events
             WHERE published_at IS NULL AND next_attempt_at <= :now

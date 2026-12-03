@@ -8,11 +8,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Polls the outbox and hands each event to the configured publisher. Delivery is at-least-once:
- * an event can be sent twice if the app dies between publishing and marking it, so consumers
- * deduplicate by the event id.
- */
 @Component
 class OutboxRelay {
 
@@ -25,8 +20,13 @@ class OutboxRelay {
     private final OutboxProperties properties;
     private final Clock clock;
 
-    OutboxRelay(OutboxRepository events, EventPublisher publisher, TransactionTemplate transactions,
-            OutboxProperties properties, Clock clock) {
+    OutboxRelay(
+        OutboxRepository events,
+        EventPublisher publisher,
+        TransactionTemplate transactions,
+        OutboxProperties properties,
+        Clock clock) {
+
         this.events = events;
         this.publisher = publisher;
         this.transactions = transactions;
@@ -46,14 +46,17 @@ class OutboxRelay {
             event.markPublished(clock.instant());
         } catch (RuntimeException exception) {
             Duration delay = backoffFor(event.getAttempts() + 1);
-            event.markFailed(exception.getClass().getSimpleName() + ": " + exception.getMessage(),
-                    clock.instant().plus(delay));
-            log.warn("Outbox event {} not published (attempt {}), retrying in {}s",
-                    event.getId(), event.getAttempts(), delay.toSeconds());
+            String error = exception.getClass().getSimpleName() + ": " + exception.getMessage();
+            event.markFailed(error, clock.instant().plus(delay));
+
+            log.warn(
+                "Outbox event {} not published (attempt {}), retrying in {}s",
+                event.getId(),
+                event.getAttempts(),
+                delay.toSeconds());
         }
     }
 
-    /** 2s, 4s, 8s... capped, so a broker outage does not turn into a busy loop. */
     private Duration backoffFor(int attempt) {
         Duration exponential = Duration.ofSeconds(1L << Math.min(attempt, MAX_BACKOFF_EXPONENT));
 

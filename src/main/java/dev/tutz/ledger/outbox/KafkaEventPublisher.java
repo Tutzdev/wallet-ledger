@@ -30,17 +30,23 @@ class KafkaEventPublisher implements EventPublisher {
 
     @Bean
     NewTopic ledgerTopic() {
-        return TopicBuilder.name(properties.kafka().topic()).partitions(PARTITIONS).replicas(1).build();
+        return TopicBuilder.name(properties.kafka().topic())
+                .partitions(PARTITIONS)
+                .replicas(1)
+                .build();
     }
 
-    /** Waits for the broker acknowledgement: the outbox row is only marked once Kafka has the event. */
     @Override
     public void publish(OutboxMessage message) {
-        ProducerRecord<String, String> record = new ProducerRecord<>(properties.kafka().topic(),
-                message.aggregateId().toString(), message.payload());
+        ProducerRecord<String, String> record = new ProducerRecord<>(
+            properties.kafka().topic(),
+            message.aggregateId().toString(),
+            message.payload());
+
         record.headers()
                 .add("event-id", bytes(message.id().toString()))
                 .add("event-type", bytes(message.eventType()));
+
         try {
             kafka.send(record).get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {

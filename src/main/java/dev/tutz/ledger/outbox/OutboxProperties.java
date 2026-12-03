@@ -6,6 +6,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties("ledger.outbox")
 public record OutboxProperties(
-        @DefaultValue("50") int batchSize,
-        @DefaultValue("5m") Duration maxBackoff) {
-}
+    @DefaultValue("50") int batchSize,
+    @DefaultValue("5m") Duration maxBackoff) {}

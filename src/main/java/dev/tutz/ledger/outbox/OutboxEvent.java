@@ -43,10 +43,14 @@ public class OutboxEvent extends AssignedIdEntity {
     @Column(length = MAX_ERROR_LENGTH)
     private String lastError;
 
-    protected OutboxEvent() {
-    }
+    protected OutboxEvent() {}
 
-    OutboxEvent(UUID aggregateId, String eventType, String payload, Instant now) {
+    OutboxEvent(
+        UUID aggregateId,
+        String eventType,
+        String payload,
+        Instant now) {
+
         this.id = UUID.randomUUID();
         this.aggregateId = aggregateId;
         this.eventType = eventType;

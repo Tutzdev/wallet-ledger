@@ -10,10 +10,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Sends events to webhook-relay, which fans them out to the subscribers' endpoints.
- * The outbox id goes as idempotency_key, so a retried publish never creates a duplicate event.
- */
 @Component
 @ConditionalOnProperty(name = "ledger.events.publisher", havingValue = "relay")
 class RelayEventPublisher implements EventPublisher {
@@ -38,9 +34,10 @@ class RelayEventPublisher implements EventPublisher {
     @Override
     public void publish(OutboxMessage message) {
         String body = json.writeValueAsString(Map.of(
-                "event_type", message.eventType(),
-                "payload", json.readTree(message.payload()),
-                "idempotency_key", message.id().toString()));
+            "event_type", message.eventType(),
+            "payload", json.readTree(message.payload()),
+            "idempotency_key", message.id().toString()));
+
         try {
             client.post()
                     .uri("/api/v1/events")
