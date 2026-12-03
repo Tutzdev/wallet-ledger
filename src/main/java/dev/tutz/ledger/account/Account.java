@@ -12,10 +12,6 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * An account has no balance column on purpose: the balance is always the sum of its ledger entries,
- * so there is no second number that can drift away from the history.
- */
 @Entity
 @Table(name = "accounts")
 public class Account {
@@ -47,10 +43,14 @@ public class Account {
     @Version
     private long version;
 
-    protected Account() {
-    }
+    protected Account() {}
 
-    private Account(String ownerName, AccountType type, CurrencyCode currency, Instant now) {
+    private Account(
+        String ownerName,
+        AccountType type,
+        CurrencyCode currency,
+        Instant now) {
+
         this.id = UUID.randomUUID();
         this.ownerName = ownerName;
         this.type = type;
@@ -80,7 +80,6 @@ public class Account {
         return status == AccountStatus.FROZEN;
     }
 
-    /** System accounts mirror money outside the ledger, so their balance is expected to be negative. */
     public boolean canGoNegative() {
         return isSystem();
     }

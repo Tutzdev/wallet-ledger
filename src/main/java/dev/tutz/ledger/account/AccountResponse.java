@@ -6,18 +6,24 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record AccountResponse(
-        UUID id,
-        String ownerName,
-        AccountType type,
-        CurrencyCode currency,
-        AccountStatus status,
-        BigDecimal balance,
-        Instant createdAt,
-        Instant updatedAt) {
+    UUID id,
+    String ownerName,
+    AccountType type,
+    CurrencyCode currency,
+    AccountStatus status,
+    BigDecimal balance,
+    Instant createdAt,
+    Instant updatedAt) {
 
     static AccountResponse from(Account account, long balanceMinorUnits) {
-        return new AccountResponse(account.getId(), account.getOwnerName(), account.getType(), account.getCurrency(),
-                account.getStatus(), account.getCurrency().toDecimal(balanceMinorUnits), account.getCreatedAt(),
-                account.getUpdatedAt());
+        return new AccountResponse(
+            account.getId(),
+            account.getOwnerName(),
+            account.getType(),
+            account.getCurrency(),
+            account.getStatus(),
+            account.getCurrency().toDecimal(balanceMinorUnits),
+            account.getCreatedAt(),
+            account.getUpdatedAt());
     }
 }

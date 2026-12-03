@@ -35,9 +35,10 @@ public class AccountController {
 
     @GetMapping
     public PageResponse<AccountResponse> search(
-            @RequestParam(defaultValue = "CUSTOMER") AccountType type,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+        @RequestParam(defaultValue = "CUSTOMER") AccountType type,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int size) {
+
         Sort sort = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
         return accounts.search(type, PageRequests.create(page, size, sort));

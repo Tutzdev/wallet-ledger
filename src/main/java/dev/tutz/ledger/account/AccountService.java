@@ -26,7 +26,8 @@ public class AccountService {
 
     @Transactional
     public AccountResponse open(CreateAccountRequest request) {
-        Account account = accounts.save(Account.openCustomerAccount(request.ownerName(), request.currency(), clock.instant()));
+        Account opened = Account.openCustomerAccount(request.ownerName(), request.currency(), clock.instant());
+        Account account = accounts.save(opened);
 
         return AccountResponse.from(account, 0L);
     }

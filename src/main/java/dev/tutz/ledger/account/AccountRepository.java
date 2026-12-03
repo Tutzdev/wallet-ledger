@@ -14,10 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface AccountRepository extends JpaRepository<Account, UUID> {
 
-    /**
-     * {@code SELECT ... FOR UPDATE} in id order. Every transfer locks its accounts in the same order,
-     * so two opposite transfers (A to B and B to A) can never deadlock each other.
-     */
+    // Every transfer locks its accounts in the same order, so two opposite transfers never deadlock.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id in :ids order by a.id")
     List<Account> lockAllInIdOrder(Collection<UUID> ids);
@@ -37,7 +34,6 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
             """, nativeQuery = true)
     long balanceOf(UUID accountId);
 
-    /** One query for a whole page of accounts instead of one per row. */
     @Query(value = """
             SELECT account_id AS accountId, CAST(SUM(amount_minor) AS BIGINT) AS balance
             FROM ledger_entries
