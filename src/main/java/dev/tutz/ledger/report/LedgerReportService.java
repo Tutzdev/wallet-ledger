@@ -15,16 +15,54 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Read side for the dashboard: plain SQL aggregates, no entities loaded. */
 @Service
 public class LedgerReportService {
+
+    private static final String NET_BY_CURRENCY = """
+            SELECT currency, CAST(SUM(amount_minor) AS BIGINT) AS net
+            FROM ledger_entries
+            GROUP BY currency
+            ORDER BY currency
+            """;
+
+    private static final String UNBALANCED_TRANSFERS = """
+            SELECT COUNT(*) FROM (
+                SELECT transfer_id FROM ledger_entries
+                GROUP BY transfer_id
+                HAVING SUM(amount_minor) <> 0
+            ) AS unbalanced
+            """;
+
+    private static final String TRANSFERS_SINCE = "SELECT COUNT(*) FROM transfers WHERE created_at >= :since";
+
+    private static final String VOLUME_SINCE = """
+            SELECT currency, CAST(SUM(amount_minor) AS BIGINT) AS total
+            FROM transfers
+            WHERE created_at >= :since
+            GROUP BY currency
+            ORDER BY currency
+            """;
+
+    private static final String HELD_BY_CUSTOMERS = """
+            SELECT e.currency, CAST(SUM(e.amount_minor) AS BIGINT) AS total
+            FROM ledger_entries e
+            JOIN accounts a ON a.id = e.account_id
+            WHERE a.type = 'CUSTOMER'
+            GROUP BY e.currency
+            ORDER BY e.currency
+            """;
 
     private final JdbcClient jdbc;
     private final AccountRepository accounts;
     private final OutboxRepository outbox;
     private final Clock clock;
 
-    public LedgerReportService(JdbcClient jdbc, AccountRepository accounts, OutboxRepository outbox, Clock clock) {
+    public LedgerReportService(
+        JdbcClient jdbc,
+        AccountRepository accounts,
+        OutboxRepository outbox,
+        Clock clock) {
+
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.outbox = outbox;
@@ -33,23 +71,14 @@ public class LedgerReportService {
 
     @Transactional(readOnly = true)
     public IntegrityReport integrity() {
-        List<CurrencyAmount> netByCurrency = jdbc.sql("""
-                        SELECT currency, CAST(SUM(amount_minor) AS BIGINT) AS net
-                        FROM ledger_entries
-                        GROUP BY currency
-                        ORDER BY currency
-                        """)
+        List<CurrencyAmount> netByCurrency = jdbc.sql(NET_BY_CURRENCY)
                 .query((row, rowNumber) -> CurrencyAmount.of(row.getString("currency"), row.getLong("net")))
                 .list();
-        long unbalancedTransfers = jdbc.sql("""
-                        SELECT COUNT(*) FROM (
-                            SELECT transfer_id FROM ledger_entries
-                            GROUP BY transfer_id
-                            HAVING SUM(amount_minor) <> 0
-                        ) AS unbalanced
-                        """)
+
+        long unbalancedTransfers = jdbc.sql(UNBALANCED_TRANSFERS)
                 .query(Long.class)
                 .single();
+
         boolean balanced = unbalancedTransfers == 0
                 && netByCurrency.stream().allMatch(net -> net.amount().signum() == 0);
 
@@ -63,35 +92,32 @@ public class LedgerReportService {
 
         long customerAccounts = accounts.countByType(AccountType.CUSTOMER);
         long frozenAccounts = accounts.countByTypeAndStatus(AccountType.CUSTOMER, AccountStatus.FROZEN);
-        long transfersToday = jdbc.sql("SELECT COUNT(*) FROM transfers WHERE created_at >= :since")
+
+        long transfersToday = jdbc.sql(TRANSFERS_SINCE)
                 .param("since", startOfDay)
                 .query(Long.class)
                 .single();
-        List<CurrencyAmount> volumeToday = jdbc.sql("""
-                        SELECT currency, CAST(SUM(amount_minor) AS BIGINT) AS total
-                        FROM transfers
-                        WHERE created_at >= :since
-                        GROUP BY currency
-                        ORDER BY currency
-                        """)
+
+        List<CurrencyAmount> volumeToday = jdbc.sql(VOLUME_SINCE)
                 .param("since", startOfDay)
                 .query((row, rowNumber) -> CurrencyAmount.of(row.getString("currency"), row.getLong("total")))
                 .list();
-        List<CurrencyAmount> heldByCustomers = jdbc.sql("""
-                        SELECT e.currency, CAST(SUM(e.amount_minor) AS BIGINT) AS total
-                        FROM ledger_entries e
-                        JOIN accounts a ON a.id = e.account_id
-                        WHERE a.type = 'CUSTOMER'
-                        GROUP BY e.currency
-                        ORDER BY e.currency
-                        """)
+
+        List<CurrencyAmount> heldByCustomers = jdbc.sql(HELD_BY_CUSTOMERS)
                 .query((row, rowNumber) -> CurrencyAmount.of(row.getString("currency"), row.getLong("total")))
                 .list();
+
         Long oldestPendingSeconds = outbox.findOldestPendingCreatedAt()
                 .map(createdAt -> Duration.between(createdAt, now).toSeconds())
                 .orElse(null);
 
-        return new LedgerSummary(customerAccounts, frozenAccounts, transfersToday, volumeToday, heldByCustomers,
-                outbox.countByPublishedAtIsNull(), oldestPendingSeconds);
+        return new LedgerSummary(
+            customerAccounts,
+            frozenAccounts,
+            transfersToday,
+            volumeToday,
+            heldByCustomers,
+            outbox.countByPublishedAtIsNull(),
+            oldestPendingSeconds);
     }
 }
